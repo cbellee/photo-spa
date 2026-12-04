@@ -295,13 +295,18 @@ const Photos: React.FC<PhotoProps> = () => {
                     slide: ({ slide }) => {
                         const photo = slide as Photo;
                         return (
-                            <div className="relative" style={{ maxWidth: '100%', maxHeight: '100%' }}>
+                            <div
+                                className="relative flex items-center justify-center"
+                                style={{ width: '100%', height: '100%' }}
+                            >
                                 <img
                                     src={photo.src}
                                     alt={photo.description}
                                     style={{
-                                        maxWidth: '100%',
-                                        maxHeight: '100%',
+                                        maxWidth: '100vw',
+                                        maxHeight: 'calc(100vh - 160px)',
+                                        width: 'auto',
+                                        height: 'auto',
                                         objectFit: 'contain',
                                         transform: photo.orientation ? `rotate(${photo.orientation}deg)` : undefined,
                                     }}

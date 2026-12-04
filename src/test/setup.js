@@ -11,13 +11,13 @@ vi.mock('./app.css', () => ({}));
 
 // Mock localStorage
 const localStorageMock = (() => {
-  let store: Record<string, string> = {};
+  let store = {};
   return {
-    getItem: vi.fn((key: string) => store[key] ?? null),
-    setItem: vi.fn((key: string, value: string) => {
+    getItem: vi.fn((key) => store[key] ?? null),
+    setItem: vi.fn((key, value) => {
       store[key] = value;
     }),
-    removeItem: vi.fn((key: string) => {
+    removeItem: vi.fn((key) => {
       delete store[key];
     }),
     clear: vi.fn(() => {
@@ -26,7 +26,7 @@ const localStorageMock = (() => {
     get length() {
       return Object.keys(store).length;
     },
-    key: vi.fn((index: number) => Object.keys(store)[index] ?? null),
+    key: vi.fn((index) => Object.keys(store)[index] ?? null),
   };
 })();
 
@@ -35,7 +35,7 @@ Object.defineProperty(window, 'localStorage', { value: localStorageMock });
 // Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
-  value: vi.fn().mockImplementation((query: string) => ({
+  value: vi.fn().mockImplementation((query) => ({
     matches: false,
     media: query,
     onchange: null,
@@ -50,7 +50,7 @@ Object.defineProperty(window, 'matchMedia', {
 // Suppress console.error for expected errors in tests (optional, can be overridden per test)
 // const originalConsoleError = console.error;
 // beforeAll(() => {
-//   console.error = (...args: any[]) => {
+//   console.error = (...args) => {
 //     if (typeof args[0] === 'string' && args[0].includes('React does not recognize')) return;
 //     originalConsoleError(...args);
 //   };
