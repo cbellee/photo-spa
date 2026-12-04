@@ -1,20 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import axios from 'axios';
+import apiClient from '../services/apiClient';
 import FileUploadService from '../services/FileUploadService';
 
-vi.mock('axios');
-const mockedAxios = vi.mocked(axios, true);
+vi.mock('../services/apiClient', () => ({
+  default: Object.assign(vi.fn(), {
+    get: vi.fn(),
+    post: vi.fn(),
+  }),
+}));
+const mockedApiClient = vi.mocked(apiClient, true);
 
 describe('FileUploadService', () => {
   beforeEach(() => {
-    mockedAxios.mockReset();
-    mockedAxios.get.mockReset();
-    mockedAxios.post.mockReset();
+    mockedApiClient.mockReset();
+    mockedApiClient.get.mockReset();
+    mockedApiClient.post.mockReset();
   });
 
   describe('upload', () => {
     it('sends a POST request with FormData and auth header', async () => {
-      mockedAxios.post.mockResolvedValue({ data: { success: true } });
+      mockedApiClient.post.mockResolvedValue({ data: { success: true } });
 
       const file = new File(['photo'], 'test.jpg', { type: 'image/jpeg' });
       const data = {
@@ -32,8 +37,8 @@ describe('FileUploadService', () => {
 
       await FileUploadService.upload(file, data as any, 'mock-token');
 
-      expect(mockedAxios.post).toHaveBeenCalledTimes(1);
-      const [url, formData, config] = mockedAxios.post.mock.calls[0];
+      expect(mockedApiClient.post).toHaveBeenCalledTimes(1);
+      const [url, formData, config] = mockedApiClient.post.mock.calls[0];
       expect(url).toContain('/upload');
       expect(formData).toBeInstanceOf(FormData);
       expect(config?.headers?.['Authorization']).toBe('Bearer mock-token');
@@ -41,7 +46,7 @@ describe('FileUploadService', () => {
     });
 
     it('appends file as "photo" field in FormData', async () => {
-      mockedAxios.post.mockResolvedValue({ data: {} });
+      mockedApiClient.post.mockResolvedValue({ data: {} });
 
       const file = new File(['photo'], 'test.jpg', { type: 'image/jpeg' });
       const data = {
@@ -59,13 +64,13 @@ describe('FileUploadService', () => {
 
       await FileUploadService.upload(file, data as any, 'mock-token');
 
-      const formData = mockedAxios.post.mock.calls[0][1] as FormData;
+      const formData = mockedApiClient.post.mock.calls[0][1] as FormData;
       expect(formData.get('photo')).toBeInstanceOf(File);
       expect(formData.get('metadata')).toBeTruthy();
     });
 
     it('passes onUploadProgress callback to axios config', async () => {
-      mockedAxios.post.mockResolvedValue({ data: {} });
+      mockedApiClient.post.mockResolvedValue({ data: {} });
 
       const file = new File(['photo'], 'test.jpg', { type: 'image/jpeg' });
       const data = {
@@ -84,14 +89,14 @@ describe('FileUploadService', () => {
 
       await FileUploadService.upload(file, data as any, 'mock-token', onProgress);
 
-      const config = mockedAxios.post.mock.calls[0][2];
+      const config = mockedApiClient.post.mock.calls[0][2];
       expect(config?.onUploadProgress).toBe(onProgress);
     });
   });
 
   describe('update', () => {
     it('sends a PUT request with photo data and auth header', async () => {
-      mockedAxios.mockResolvedValue({ data: { success: true } });
+      mockedApiClient.mockResolvedValue({ data: { success: true } });
 
       const photoData = {
         name: 'photo-1.jpg',
@@ -111,8 +116,8 @@ describe('FileUploadService', () => {
 
       await FileUploadService.update(photoData, 'mock-token');
 
-      expect(mockedAxios).toHaveBeenCalledTimes(1);
-      const callArgs = mockedAxios.mock.calls[0];
+      expect(mockedApiClient).toHaveBeenCalledTimes(1);
+      const callArgs = mockedApiClient.mock.calls[0];
       const [url, config] = callArgs as [string, Record<string, any>];
       expect(url).toContain('/update/photo-1.jpg');
       expect(config.method).toBe('PUT');
@@ -129,9 +134,9 @@ describe('FileUploadService', () => {
 
   describe('getFiles', () => {
     it('calls GET /files', async () => {
-      mockedAxios.get.mockResolvedValue({ data: [] });
+      mockedApiClient.get.mockResolvedValue({ data: [] });
       await FileUploadService.getFiles();
-      expect(mockedAxios.get).toHaveBeenCalledWith('/files');
+      expect(mockedApiClient.get).toHaveBeenCalledWith('/files');
     });
   });
 });
