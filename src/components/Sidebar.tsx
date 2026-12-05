@@ -27,12 +27,12 @@ export default function Sidebar() {
     );
 
     const isAlbumsRoute = location.pathname.toLowerCase().startsWith('/albums');
-    const isPeopleRoute = location.pathname.toLowerCase().startsWith('/people');
+    // const isPeopleRoute = location.pathname.toLowerCase().startsWith('/people');
 
     const navItems = [
         { to: '/', label: 'collections', icon: IoFolderOpen, isActive: isCollectionsRoute },
         { to: '/albums', label: 'albums', icon: IoImages, isActive: isAlbumsRoute },
-        { to: '/people', label: 'people', icon: IoPeople, isActive: isPeopleRoute },
+       // { to: '/people', label: 'people', icon: IoPeople, isActive: isPeopleRoute },
         ...(isAuthenticated ? [{ to: '/upload', label: 'upload', icon: IoCloudUpload, isActive: false }] : []),
     ];
 

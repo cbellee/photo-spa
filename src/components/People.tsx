@@ -7,16 +7,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
-import { fetchPeople, searchPeople } from '../services/faceService';
+import { useAuth } from '../hooks/useAuth';
+import { fetchPeople, searchPeople, deletePerson } from '../services/faceService';
 import type { Person } from '../types';
 import LoadingSpinner from './LoadingSpinner';
 import Breadcrumb from './Breadcrumb';
+import FaceThumbnail from './FaceThumbnail';
+import PersonNameEditor from './PersonNameEditor';
 
 const People: React.FC = () => {
     const [people, setPeople] = useState<Person[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
+    const [refreshKey, setRefreshKey] = useState(0);
     const { theme } = useTheme();
+    const { isAuthenticated, token } = useAuth();
 
     const loadPeople = useCallback(async () => {
         setIsLoading(true);
@@ -31,12 +36,26 @@ const People: React.FC = () => {
         } finally {
             setIsLoading(false);
         }
-    }, [searchQuery]);
+    }, [searchQuery, refreshKey]);
 
     useEffect(() => {
         const timer = setTimeout(loadPeople, searchQuery ? 300 : 0);
         return () => clearTimeout(timer);
-    }, [loadPeople, searchQuery]);
+    }, [loadPeople, searchQuery, refreshKey]);
+
+    const handleDelete = useCallback(async (e: React.MouseEvent, person: Person) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!token) return;
+        const label = person.name || 'this unknown person';
+        if (!window.confirm(`Remove ${label} and all their detected faces?`)) return;
+        try {
+            await deletePerson(person.personID, token);
+            setRefreshKey((k) => k + 1);
+        } catch (err) {
+            console.error('Error deleting person:', err);
+        }
+    }, [token]);
 
     const cardClasses = theme === 'dark'
         ? 'bg-surface-card border border-surface-border shadow-card hover:shadow-card-hover'
@@ -73,28 +92,63 @@ const People: React.FC = () => {
 
             <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-5 pb-8">
                 {people.map((person) => (
-                    <Link
+                    <div
                         key={person.personID}
-                        to={`/people/${person.personID}`}
-                        className={`flex flex-col items-center p-5 rounded-lg transition-all duration-300 ${cardClasses}`}
+                        className={`relative flex flex-col items-center p-5 rounded-lg transition-all duration-300 ${cardClasses}`}
                     >
-                        {/* Avatar circle with initials */}
-                        <div className={`w-20 h-20 rounded-full flex items-center justify-center text-2xl font-bold mb-3 ${
-                            theme === 'dark' ? 'bg-accent/20 text-accent-light' : 'bg-accent/10 text-accent'
-                        }`}>
-                            {person.name
-                                ? person.name.charAt(0).toUpperCase()
-                                : '?'}
-                        </div>
+                        {/* Delete button (authenticated users only) */}
+                        {isAuthenticated && (
+                            <button
+                                onClick={(e) => handleDelete(e, person)}
+                                className={`absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center text-xs transition-colors ${
+                                    theme === 'dark'
+                                        ? 'text-gray-500 hover:text-red-400 hover:bg-red-400/10'
+                                        : 'text-gray-400 hover:text-red-500 hover:bg-red-500/10'
+                                }`}
+                                title="Remove person"
+                            >
+                                ✕
+                            </button>
+                        )}
+                        {/* Clickable area: thumbnail + name → person photos */}
+                        <Link
+                            to={`/people/${person.personID}`}
+                            className="flex flex-col items-center w-full"
+                        >
+                            <div className="mb-3">
+                                <FaceThumbnail
+                                    faceID={person.thumbnailFaceID}
+                                    size={80}
+                                    fallback={
+                                        <div className={`w-20 h-20 rounded-full flex items-center justify-center text-2xl font-bold ${
+                                            theme === 'dark' ? 'bg-accent/20 text-accent-light' : 'bg-accent/10 text-accent'
+                                        }`}>
+                                            {person.name
+                                                ? person.name.charAt(0).toUpperCase()
+                                                : '?'}
+                                        </div>
+                                    }
+                                />
+                            </div>
 
-                        <span className={`font-medium text-sm text-center truncate w-full ${textColor}`}>
-                            {person.name || 'Unknown'}
-                        </span>
+                            <span className={`font-medium text-sm text-center truncate w-full ${textColor}`}>
+                                {person.name || 'Unknown'}
+                            </span>
 
-                        <span className={`text-xs mt-1 ${subtextColor}`}>
-                            {person.faceCount} {person.faceCount === 1 ? 'photo' : 'photos'}
-                        </span>
-                    </Link>
+                            <span className={`text-xs mt-1 ${subtextColor}`}>
+                                {person.faceCount} {person.faceCount === 1 ? 'photo' : 'photos'}
+                            </span>
+                        </Link>
+
+                        {/* Inline name editor (authenticated users only) */}
+                        {isAuthenticated && (
+                            <PersonNameEditor
+                                person={person}
+                                token={token}
+                                onSaved={() => setRefreshKey((k) => k + 1)}
+                            />
+                        )}
+                    </div>
                 ))}
             </div>
         </div>
