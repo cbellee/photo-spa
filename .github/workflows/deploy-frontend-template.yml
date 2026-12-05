@@ -74,16 +74,47 @@ jobs:
         with:
           azcliversion: latest
           inlineScript: |
-            # get deployment output
-            echo "STORAGE_ACCOUNT_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.storageAccountName.value -o tsv)" >> "$GITHUB_ENV"
-            echo "PHOTO_API_ENDPOINT_URI=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.photoApiEndpoint.value -o tsv)" >> "$GITHUB_ENV"
-            # echo "CDN_ENDPOINT_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.cdnEndpointName.value -o tsv)" >> "$GITHUB_ENV"
-            # echo "CDN_PROFILE_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.cdnProfileName.value -o tsv)" >> "$GITHUB_ENV"
+            set -euo pipefail
 
-            echo "STORAGE_ACCOUNT_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.storageAccountName.value -o tsv)" 
-            echo "PHOTO_API_ENDPOINT_URI=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.photoApiEndpoint.value -o tsv)"
-            # echo "CDN_ENDPOINT_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.cdnEndpointName.value -o tsv)"
-            # echo "CDN_PROFILE_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.cdnProfileName.value -o tsv)"
+            max_attempts=30
+            deployment_state=""
+            for ((attempt = 1; attempt <= max_attempts; attempt++)); do
+              deployment_state=$(az deployment group show \
+                --name deploy-infra \
+                --resource-group "$rgName" \
+                --query properties.provisioningState \
+                -o tsv)
+
+              if [[ "$deployment_state" == "Succeeded" ]]; then
+                break
+              fi
+
+              if [[ "$deployment_state" != "Running" && "$deployment_state" != "Accepted" ]]; then
+                echo "::error::Azure deployment 'deploy-infra' in resource group '$rgName' ended in state '$deployment_state'."
+                exit 1
+              fi
+
+              echo "Azure deployment 'deploy-infra' is $deployment_state (attempt $attempt/$max_attempts); waiting 20 seconds."
+              sleep 20
+            done
+
+            if [[ "$deployment_state" != "Succeeded" ]]; then
+              echo "::error::Timed out waiting for Azure deployment 'deploy-infra' in resource group '$rgName' to succeed."
+              exit 1
+            fi
+
+            storage_account_name=$(az deployment group show --name deploy-infra --resource-group "$rgName" --query properties.outputs.storageAccountName.value -o tsv)
+            photo_api_endpoint=$(az deployment group show --name deploy-infra --resource-group "$rgName" --query properties.outputs.photoApiEndpoint.value -o tsv)
+
+            if [[ -z "$storage_account_name" || "$storage_account_name" == "None" || -z "$photo_api_endpoint" || "$photo_api_endpoint" == "None" ]]; then
+              echo "::error::Successful deployment 'deploy-infra' in resource group '$rgName' is missing required storageAccountName or photoApiEndpoint outputs."
+              exit 1
+            fi
+
+            {
+              echo "STORAGE_ACCOUNT_NAME=$storage_account_name"
+              echo "PHOTO_API_ENDPOINT_URI=$photo_api_endpoint"
+            } >> "$GITHUB_ENV"
       
       - name: compile-spa
         id: compile-spa
