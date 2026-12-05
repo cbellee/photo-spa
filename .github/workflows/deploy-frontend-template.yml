@@ -74,16 +74,20 @@ jobs:
         with:
           azcliversion: latest
           inlineScript: |
-            # get deployment output
-            echo "STORAGE_ACCOUNT_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.storageAccountName.value -o tsv)" >> "$GITHUB_ENV"
-            echo "PHOTO_API_ENDPOINT_URI=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.photoApiEndpoint.value -o tsv)" >> "$GITHUB_ENV"
-            # echo "CDN_ENDPOINT_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.cdnEndpointName.value -o tsv)" >> "$GITHUB_ENV"
-            # echo "CDN_PROFILE_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.cdnProfileName.value -o tsv)" >> "$GITHUB_ENV"
+            set -euo pipefail
 
-            echo "STORAGE_ACCOUNT_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.storageAccountName.value -o tsv)" 
-            echo "PHOTO_API_ENDPOINT_URI=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.photoApiEndpoint.value -o tsv)"
-            # echo "CDN_ENDPOINT_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.cdnEndpointName.value -o tsv)"
-            # echo "CDN_PROFILE_NAME=$(az deployment group show --name deploy-infra --resource-group $rgName --query properties.outputs.cdnProfileName.value -o tsv)"
+            storage_account_name=$(az deployment group show --name deploy-infra --resource-group "$rgName" --query properties.outputs.storageAccountName.value -o tsv)
+            photo_api_endpoint=$(az deployment group show --name deploy-infra --resource-group "$rgName" --query properties.outputs.photoApiEndpoint.value -o tsv)
+
+            if [[ -z "$storage_account_name" || "$storage_account_name" == "None" || -z "$photo_api_endpoint" || "$photo_api_endpoint" == "None" ]]; then
+              echo "::error::Deployment 'deploy-infra' in resource group '$rgName' is missing required storageAccountName or photoApiEndpoint outputs. Redeploy the backend infrastructure, then retry this workflow."
+              exit 1
+            fi
+
+            {
+              echo "STORAGE_ACCOUNT_NAME=$storage_account_name"
+              echo "PHOTO_API_ENDPOINT_URI=$photo_api_endpoint"
+            } >> "$GITHUB_ENV"
       
       - name: compile-spa
         id: compile-spa
