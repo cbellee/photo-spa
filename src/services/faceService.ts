@@ -53,6 +53,11 @@ export function fetchFaceOverlays(
     ).then(res => res.data);
 }
 
+/** Fetch a single face by ID. */
+export function fetchFace(faceID: string): Promise<Face> {
+    return apiClient.get<Face>(`/faces/${encodeURIComponent(faceID)}`).then(res => res.data);
+}
+
 /** Fetch all faces belonging to a person. */
 export function fetchFacesByPerson(personID: string): Promise<Face[]> {
     return apiClient.get<Face[]>(`/faces/person/${encodeURIComponent(personID)}`).then(res => res.data);
@@ -83,6 +88,18 @@ export async function mergePeople(
     const res = await axios.post(
         `${url}/people/merge`,
         { sourcePersonID, targetPersonID },
+        { headers: authHeaders(token) },
+    );
+    return res.data;
+}
+
+/** Delete a person and all their faces. */
+export async function deletePerson(
+    personID: string,
+    token: string,
+): Promise<{ message: string; personID: string }> {
+    const res = await axios.delete(
+        `${url}/people/${encodeURIComponent(personID)}`,
         { headers: authHeaders(token) },
     );
     return res.data;
