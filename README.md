@@ -18,6 +18,48 @@ Upload completion means the original was stored, not that JPEG processing
 finished. Refresh the album after processing to see the JPEG. The backend
 accepts files up to 128 MiB; deployment/proxy limits may be lower.
 
+## GHCR image tagging policy
+
+The SPA and backend container workflows share this policy:
+
+| Build source | Published tags |
+|---|---|
+| `main` | `latest`, `sha-<full-commit-sha>` |
+| Feature branch | `<sanitised-branch>`, `<sanitised-branch>-<full-commit-sha>` |
+| Git release tag `v1.2.3` | `1.2.3`, `sha-<full-commit-sha>` |
+| Pull request | Build only; no registry login or publishing |
+
+Only main updates `latest`. Semver tags come only from explicit stable
+`vMAJOR.MINOR.PATCH` Git tags, without leading zeroes or prerelease/build
+suffixes. Invalid `v*` tags fail before publishing; release builds never move
+`latest`. SHA and release tags are immutable by convention, not a registry
+guarantee: do not move release tags or deliberately replace published versions.
+
+Pushes to `main` or `feature/**` that change container inputs build and publish.
+Release tag pushes ignore path filters; manual runs also support other
+branches and valid release tags. Branch names are lowercased, invalid
+characters become `-`, leading dots/hyphens are removed, and the branch portion
+is limited to 80 characters. Reserved aliases (`latest`, `sha-*` and numeric
+semver names) receive a `branch-` prefix. For example,
+`feature/raw-image-uploads` publishes
+`ghcr.io/cbellee/photo-spa:feature-raw-image-uploads` and
+`ghcr.io/cbellee/photo-spa:feature-raw-image-uploads-<full-commit-sha>`.
+
+```bash
+gh workflow run container-image.yml \
+  --repo cbellee/photo-spa --ref feature/raw-image-uploads
+```
+
+Use the matching backend feature images
+`ghcr.io/cbellee/photo:feature-raw-image-uploads` and
+`ghcr.io/cbellee/resize:feature-raw-image-uploads` in a separate test deployment.
+The moving tags identify the latest published build per repository, not a
+coordinated release; use full commit tags or image digests for repeatable tests.
+The image digest is recorded in the GitHub Actions run summary. Record it
+alongside the photo/resize image digests for production deployments. Sanitised
+branch aliases can collide; digests identify exact builds.
+This container workflow publishes images only; it does not deploy the SPA.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:
