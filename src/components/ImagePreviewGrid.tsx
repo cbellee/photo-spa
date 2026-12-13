@@ -10,6 +10,7 @@ import MultiRadio from './MultiRadio';
 import { FaArrowRotateRight } from 'react-icons/fa6';
 import { useTheme } from '../context/ThemeContext';
 import type { ImagePreview } from '../types';
+import { rawImageContentType } from '../utils/utils';
 
 interface ImagePreviewGridProps {
     imagePreviews: ImagePreview[];
@@ -47,14 +48,25 @@ const ImagePreviewGrid: React.FC<ImagePreviewGridProps> = ({
                 >
                     {/* Image area */}
                     <div className={`relative h-[200px] w-full rounded-t-md overflow-hidden ${theme === 'dark' ? 'bg-surface' : 'bg-gray-50'}`}>
-                        <img
-                            src={img.src}
-                            alt={`image-${i}`}
-                            className={`absolute inset-0 w-full h-full p-2 object-scale-down ${img.uploading ? 'animate-pulse opacity-60' : ''}`}
-                            style={{
-                                transform: img.orientation ? `rotate(${img.orientation}deg)` : undefined,
-                            }}
-                        />
+                        {rawImageContentType(img.name) ? (
+                            <div
+                                role="img"
+                                aria-label={`RAW file ${img.name}`}
+                                className={`absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}
+                            >
+                                <span className="text-lg font-semibold">RAW</span>
+                                <span className="text-sm">JPEG preview available after server processing</span>
+                            </div>
+                        ) : (
+                            <img
+                                src={img.src}
+                                alt={`image-${i}`}
+                                className={`absolute inset-0 w-full h-full p-2 object-scale-down ${img.uploading ? 'animate-pulse opacity-60' : ''}`}
+                                style={{
+                                    transform: img.orientation ? `rotate(${img.orientation}deg)` : undefined,
+                                }}
+                            />
+                        )}
                         {/* Upload progress overlay */}
                         {img.uploading && (
                             <div className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-t-md">
@@ -105,7 +117,7 @@ const ImagePreviewGrid: React.FC<ImagePreviewGridProps> = ({
                                 />
                             )}
                         </div>
-                        {!img.uploading && (
+                        {!img.uploading && !rawImageContentType(img.name) && (
                             <div className='flex items-center gap-2 pt-1'>
                                 <button
                                     type='button'

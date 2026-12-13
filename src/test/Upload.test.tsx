@@ -28,12 +28,14 @@ vi.mock('../components/TagSelector', () => ({
   default: (props: any) => (
     <div data-testid="tag-select">
       <button
+        type="button"
         data-testid="set-collection"
         onClick={() => props.selectedCollection('trips')}
       >
         Set Collection
       </button>
       <button
+        type="button"
         data-testid="set-album"
         onClick={() => props.selectedAlbum('coral-bay')}
       >
@@ -48,7 +50,7 @@ vi.mock('../components/TagSelector', () => ({
 vi.mock('../components/MultiRadio.tsx', () => ({
   default: (props: any) => (
     <div data-testid={`multi-radio-${props.groupName}`}>
-      <button onClick={() => props.handler(props.imageName)}>
+      <button type="button" onClick={() => props.handler(props.imageName)}>
         {props.groupName} Thumb
       </button>
     </div>
@@ -117,8 +119,38 @@ describe('Upload', () => {
 
     const fileInput = container.querySelector('input[type="file"]');
     expect(fileInput).toBeInTheDocument();
-    expect(fileInput).toHaveAttribute('accept', 'image/jpg, image/jpeg, image/png');
+    expect(fileInput).toHaveAttribute('accept', 'image/jpg, image/jpeg, image/png, .cr2, .rw2');
     expect(fileInput).toHaveAttribute('multiple');
+  });
+
+  it.each([
+    ['camera.CR2', '', 'image/x-canon-cr2'],
+    ['camera.cR2', 'image/tiff', 'image/x-canon-cr2'],
+    ['camera.RW2', '', 'image/x-panasonic-rw2'],
+    ['camera.rw2', 'application/octet-stream', 'image/x-panasonic-rw2'],
+  ])('uploads %s with canonical RAW metadata and no browser image preview', async (name, browserType, expectedType) => {
+    setupAuthenticated();
+    vi.mocked(photoService.fetchTags).mockResolvedValue({ trips: ['coral-bay'] });
+    const { container } = renderWithProviders(<Upload />);
+    const file = new File(['raw-file-bytes'], name, { type: browserType });
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    expect(screen.getByRole('img', { name: `RAW file ${name}` })).toBeInTheDocument();
+    expect(container.querySelector('img')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Rotate image')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('set-collection'));
+    fireEvent.click(screen.getByTestId('set-album'));
+    const uploadButton = screen.getByRole('button', { name: 'Upload' });
+    await waitFor(() => expect(uploadButton).toBeEnabled());
+    fireEvent.click(uploadButton);
+    await waitFor(() => expect(FileUploadService.upload).toHaveBeenCalledTimes(1));
+    expect(FileUploadService.upload).toHaveBeenCalledWith(
+      file,
+      expect.objectContaining({ name, type: expectedType, collection: 'trips', album: 'coral-bay' }),
+      'test-token',
+      expect.any(Function),
+    );
   });
 
   it('renders Upload button (disabled by default)', () => {

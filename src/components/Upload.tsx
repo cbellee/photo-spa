@@ -25,6 +25,7 @@ import { fetchTags } from '../services/photoService';
 import type { ImagePreview, UploadPhoto } from '../types';
 import { apiConfig } from '../config/apiConfig';
 import Breadcrumb from "./Breadcrumb.tsx";
+import { rawImageContentType } from "../utils/utils";
 
 const MAX_CONCURRENT_UPLOADS = apiConfig.maxConcurrentUploads;
 
@@ -166,15 +167,17 @@ const UploadImages = () => {
 
         if (!event.target.files) return;
         for (let i = 0; i < event.target.files.length; i++) {
+            const file = event.target.files[i];
+            const rawType = rawImageContentType(file.name);
             images.push({
                 uploading: false,
                 uploadComplete: false,
                 uploadProgress: 0,
-                src: URL.createObjectURL(event.target.files[i]),
+                src: rawType ? "" : URL.createObjectURL(file),
                 width: 0,
                 height: 0,
                 name: event.target.files[i].name,
-                type: event.target.files[i].type,
+                type: rawType ?? file.type,
                 size: event.target.files[i].size,
                 collection: collection,
                 album: album,
@@ -191,6 +194,7 @@ const UploadImages = () => {
     };
 
     async function upload(idx: number, file: File): Promise<boolean> {
+        const contentType = rawImageContentType(file.name) ?? file.type;
         setImagePreviews((prevImages) => {
             let _images = [...prevImages];
             _images[idx].uploading = true;
@@ -199,7 +203,7 @@ const UploadImages = () => {
             _images[idx].album = album;
             _images[idx].collectionImage = collectionImage === file.name ? true : false;
             _images[idx].albumImage = albumImage === file.name ? true : false;
-            _images[idx].type = file.type;
+            _images[idx].type = contentType;
             _images[idx].description = file.name.split(".")[0];
             _images[idx].collection = collection;
             _images[idx].album = album;
@@ -221,7 +225,7 @@ const UploadImages = () => {
                 orientation: String(imagePreviews[idx].orientation ?? 0),
                 isDeleted: imagePreviews[idx].isDeleted ?? false,
                 size: imagePreviews[idx].size,
-                type: imagePreviews[idx].type,
+                type: contentType,
             } as UploadPhoto, token, (event) => {
                 if (event.total && event.loaded) {
                     let progress = Math.round((100 * event.loaded) / event.total);
@@ -324,7 +328,7 @@ const UploadImages = () => {
                                         type="file"
                                         multiple
                                         disabled={uploading}
-                                        accept="image/jpg, image/jpeg, image/png"
+                                        accept="image/jpg, image/jpeg, image/png, .cr2, .rw2"
                                         onChange={selectFiles}
                                         className={`
                                 ${theme === 'dark' ? 'text-accent-light' : 'text-accent'}   

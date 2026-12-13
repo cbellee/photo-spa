@@ -81,6 +81,28 @@ describe('ImagePreviewGrid', () => {
         expect(img).toHaveAttribute('src', 'blob:http://localhost/test-image');
     });
 
+    it('shows RAW placeholders alongside normal previews and keeps thumbnail selection available', () => {
+        const previews = [
+            createImagePreview({ name: 'camera.CR2', type: '', src: '' }),
+            createImagePreview({ name: 'camera.rW2', type: 'application/octet-stream', src: '' }),
+            createImagePreview(),
+        ];
+        renderWithProviders(
+            <ImagePreviewGrid {...defaultProps} imagePreviews={previews} />
+        );
+        expect(screen.getByRole('img', { name: 'RAW file camera.CR2' })).toBeInTheDocument();
+        expect(screen.getByRole('img', { name: 'RAW file camera.rW2' })).toBeInTheDocument();
+        expect(screen.queryByAltText('image-0')).not.toBeInTheDocument();
+        expect(screen.queryByAltText('image-1')).not.toBeInTheDocument();
+        expect(screen.getByAltText('image-2')).toHaveAttribute('src', 'blob:http://localhost/test-image');
+        expect(screen.getAllByTitle('Rotate image')).toHaveLength(1);
+        const selectors = screen.getAllByRole('radio');
+        fireEvent.click(selectors[0]);
+        fireEvent.click(selectors[1]);
+        expect(defaultProps.onCollectionThumbnail).toHaveBeenCalledWith('camera.CR2');
+        expect(defaultProps.onAlbumThumbnail).toHaveBeenCalledWith('camera.CR2');
+    });
+
     it('displays the image name', () => {
         renderWithProviders(<ImagePreviewGrid {...defaultProps} />);
         expect(screen.getByText('photo-1.jpg')).toBeInTheDocument();
